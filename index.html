@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title> Quality Improvement Project Grader</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f7f9fb; }
+        /* Custom scrollbar for better look */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        .loading-animation {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #3b82f6;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.6);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+        .roi-positive { color: #15803d; font-weight: bold; }
+        .roi-negative { color: #dc2626; font-weight: bold; }
+    </style>
+</head>
+<body class="p-4 md:p-8 min-h-screen">
+
+    <div class="max-w-4xl mx-auto bg-white shadow-xl rounded-xl p-6 md:p-10 border border-gray-100">
+        <header class="text-center mb-8">
+            <h1 class="text-3xl font-bold text-gray-900 mb-2">QI Project Grader</h1>
+            <p class="text-gray-600">Automated assessment using the provided Quality Improvement Rubric and Structured Output.</p>
+        </header>
+        
+        <!-- Input Area -->
+        <section class="mb-8">
+            <label for="projectText" class="block text-lg font-semibold text-gray-700 mb-2">Paste QI Project Proposal Text Here:</label>
+            <textarea id="projectText" rows="15" class="w-full p-4 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500 transition duration-150 shadow-sm" placeholder="Paste the complete text of the QI project, including details for Identify, Determine, Plan, Do, Study, and Act (ID-PDSA) phases..."></textarea>
+        </section>
+
+        <!-- Button & Status -->
+        <div class="flex flex-col sm:flex-row justify-between items-center mb-8 gap-4">
+            <button id="gradeButton" class="w-full sm:w-auto px-6 py-3 bg-blue-600 text-white font-semibold rounded-lg shadow-md hover:bg-blue-700 transition duration-150 active:scale-95 disabled:bg-gray-400 disabled:cursor-not-allowed flex items-center justify-center gap-2">
+                <span id="buttonText">Grade Project</span>
+                <div id="loadingIndicator" class="hidden loading-animation"></div>
+            </button>
+            <div id="errorMessage" class="text-red-600 font-medium text-sm transition-opacity duration-300 opacity-0"></div>
+        </div>
+
+        <!-- Results Area -->
+        <section id="resultsContainer" class="hidden mt-8 p-6 bg-gray-50 rounded-lg border border-gray-200">
+            <h2 class="text-2xl font-bold text-gray-800 border-b pb-3 mb-4">Assessment Results</h2>
+            
+            <div id="overallScoreSection" class="mb-6 p-4 bg-blue-50 border-l-4 border-blue-500 rounded-md">
+                <p class="text-lg font-bold text-blue-800">Overall Grade: <span id="overallEvaluation" class="ml-2 font-extrabold text-xl"></span></p>
+                <p class="text-sm text-blue-700">Total Score: <span id="totalScore" class="font-bold"></span> / 35</p>
+            </div>
+
+            <div id="roiSection" class="mb-8">
+                <!-- ROI Section will be injected here -->
+            </div>
+
+            <h3 class="text-xl font-semibold text-gray-700 mb-3">Detailed Category Scores</h3>
+            <div id="gradesTable" class="space-y-4">
+                <!-- Grades will be injected here -->
+            </div>
+
+            <div class="mt-8 pt-4 border-t">
+                <h3 class="text-xl font-semibold text-gray-700 mb-3">Summary Feedback</h3>
+                
+                <div class="mb-4">
+                    <p class="font-medium text-gray-700 mb-1">Strengths (What's Working Well):</p>
+                    <div id="strengthsSummary" class="p-3 bg-green-50 text-green-800 rounded-md text-sm leading-relaxed"></div>
+                </div>
+
+                <div>
+                    <p class="font-medium text-gray-700 mb-1">Areas for Improvement (Actionable Edits Required):</p>
+                    <div id="areasForImprovement" class="p-3 bg-red-50 text-red-800 rounded-md text-sm leading-relaxed"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Rubric Viewer (Optional: For context) -->
+        <div class="mt-10 pt-6 border-t border-gray-200">
+            <h3 class="text-xl font-semibold text-gray-700 mb-4">Quality Improvement Rubric Reference</h3>
+            <div id="rubric-text" class="text-gray-600 text-sm max-h-64 overflow-y-auto p-4 bg-gray-100 rounded-lg whitespace-pre-wrap">
+                <!-- Rubric text will be displayed here for user reference -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Official Notification Modal -->
+    <div id="notificationModal" class="modal-overlay hidden">
+        <div class="bg-white p-8 rounded-xl shadow-2xl max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto">
+            <h2 class="text-2xl font-bold text-blue-700 border-b pb-2 mb-4">Official QI Determination</h2>
+            
+            <div id="notificationContent" class="space-y-4 text-gray-700">
+                <!-- Notification content will be injected here -->
+            </div>
+
+            <button onclick="document.getElementById('notificationModal').classList.add('hidden')" class="mt-6 w-full px-6 py-3 bg-blue-600 text-white font-semibold rounded-lg shadow-md hover:bg-blue-700 transition duration-150 active:scale-95">
+                Close Notification
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // --- Configuration & Global Variables ---
+        // The user's provided rubric text
+        const RUBRIC_TEXT = `
+,Excellent (5),Good (4),Satisfactory (3),Needs Improvement (2),Poor (1)
+IdentiFy (ID-PDSA Phase 1 - Identify the problem): ,Criteria:,Problem Statement,Background,Problem statement clear and supported by data. ,Background provides clear and concise explanation of why this problem is important supported by a minimum of five references from within the last five years.,Problem statement clear and supported by partial data. ,Background provides explanation of why this problem is important supported by less than five references from within the last five years OR references are older than five years.,Problem statement clear but not supported by very little data. ,Background provides some explanation of why why this problem is important supported by less than five references from within the last five years OR references are older than five years.,,Problem statement clear but not supported by data. ,Background provides some explanation of why this problem is important supported by less than five references older than five years.,,Problem statement unclear and not supported by data. ,Background provides unclear explanation of why this problem is important supported by less than five references older than five years.,
+Reviewer Comments:,,
+Determine (ID-PDSA Phase 1.5 - Identify the problem): Determine the Root Cause(s). ,Gap Analysis,Use of tools,Gap analysis clearly identifies gaps and provides quantifiable information on current state vs future state. ,Improvement tools appropriately used.,Root causes clearly stated.,,Gap analysis clearly identifies gaps and provides some quantifiable information on current state vs future state. ,Improvement tools used.,Root causes clearly stated.,,Gap analysis identifies some gaps and provides little quantifiable information on current state vs future state. ,"Improvement tools used, but not the best choices. ","Root causes stated, but not clear.",Gap analysis identifies some gaps but provides no quantifiable information on current state vs future state. ,Improvement tools partially used.,Root causes poorly stated.,Gap analysis poorly identifies gaps and provides no quantifiable information on current state vs future state. ,Improvement tools not used.,Root causes not stated.
+Reviewer Comments:,,
+Plan (PDSA Phase 2 - Plan the improvement): Include any validated tools you will be using.,Criteria:,Aim Statement,Intervention,Process Measures,Implementation Plan,SMART aim statement is clear and specific.,Interventions clearly defined and specific to the problem and aim. ,Process measures clear and specific to interventions.,Implementation plan clear and specific.,"SMART aim statement clear, but not specific.","Interventions defined, but somewhat clear, specific to the problem and aim. ",Process measures somewhat clear and specific to interventions.,Implementation plan somewhat clear and specific.,SMART aim statement is unclear and not specific.,"Interventions defined, but somewhat clear, but not clearly linked to the problem and aim. ",Process measures somewhat clear and somewhat specific to interventions.,"Implementation plan somewhat clear, but not very specific.",Poor SMART aim statement is unclear and not specific.,Interventions poorly defined and not clearly linked to the problem and aim. ,Process measures unclear and not specific to interventions.,"Implementation plan unclear clear, and not very specific.","Aim statement did not use SMART format, unclear and non-specific. ",Interventions poorly defined and not specific to the problem and aim. ,No process measures.,"Implementation plan unclear clear, and not specific OR no implementation plan."
+Reviewer Comments:,,
+Do (PDSA Phase 3 - Implement the plan):,Criteria:,Timeline,Resources,,Clear timeline.,Resources clearly identified and secured.,,All two criteria complete,BUT,One of the two criteria not well done,All two criteria complete,BUT,Both criteria not well done,Bot criteria incomplete,OR ,Both poorly done,"Only one criteria done, but poorly",OR ,No criteria done
+Reviewer Comments:,,
+Study (PDSA Phase 4 - Study the results):,Criteria:,Data Collection,Analysis,Data (process and aim) regularly collected,Process data analyzed ,Analysis outcomes clearly stated,All three criteria complete,BUT,One of the three criteria not well done,All three criteria complete,BUT,Two of the three criteria not well done,,,,Not all three criteria complete,OR ,All three poorly done,"Only one or two criteria complete, but poorly",OR ,No criteria done
+Reviewer Comments:,,
+Act (PDSA Phase 5 - Act on the results):,Criteria:,Adjustments,Spread and Sustainability,Analysis outcomes used to make decisions using clear and specific criteria.,Spread and sustainability plan clear and specific.,"Analysis outcomes used to make decisions, but criteria not clear or not specific.",OR,Spread and sustainability plan somewhat clear and specific.,"Analysis outcomes somewhat used to make decisions, but criteria not clear and not specific.",AND,Spread and sustainability plan somewhat clear and specific.,"Analysis outcomes poorly used to make decisions, and criteria not clear and not specific.",AND,Spread and sustainability plan unclear and non-specific.,Analysis outcomes not used to make decisions.,AND,Poor or no spread and sustainability plan.,
+Reviewer Comments:,,
+Privacy and Security Plan for PHI (if applicable),Criteria :,i. Access ,ii. Storage ,iii. Retention and Destruction,PHI data to be accessed clearly identified and the necessity to access it for the project clearly stated.,Plan to securely store and protect PHI clear and appropriate.,"Plan for PHI destruction clear, specific, and timed.",All three criteria complete,BUT,One of the three criteria not well done,All three criteria complete,BUT,Two of the three criteria not well done,Not all three criteria complete,OR ,All three poorly done,"Only one or two criteria complete, but poorly",OR ,No criteria complete
+Reviewer Comments:,,
+
+
+NOTE to Faculty: ,,"If any category has a score that is less than satisfactory, it needs to be amended before application submission. ",Overall Evaluation: ,
+,Total Score: ,
+,7-11: Poor,12-17: Needs Improvement,18-22: Satisfactory,23-30: Good,31-35: Excellent,
+Comments (Strengths and Areas for Improvement):,,,
+Please provide specific feedback on the strengths of the project proposal.,,,
+Please provide specific feedback on areas where improvement is needed in the project proposal.,,,
+Faculty Sign Off: _____________________________________________________________,Date: _______________________________
+        `.trim().replace(/,{2,}/g, ', '); // Clean up the CSV-like data
+        
+        const API_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent";
+        const API_KEY = ""; // Canvas will provide this at runtime
+        const MAX_RETRIES = 5;
+        
+        // --- DOM Elements ---
+        const projectTextarea = document.getElementById('projectText');
+        const gradeButton = document.getElementById('gradeButton');
+        const buttonText = document.getElementById('buttonText');
+        const loadingIndicator = document.getElementById('loadingIndicator');
+        const errorMessage = document.getElementById('errorMessage');
+        const resultsContainer = document.getElementById('resultsContainer');
+        const gradesTable = document.getElementById('gradesTable');
+        const overallEvaluationElement = document.getElementById('overallEvaluation');
+        const totalScoreElement = document.getElementById('totalScore');
+        const strengthsSummaryElement = document.getElementById('strengthsSummary');
+        const areasForImprovementElement = document.getElementById('areasForImprovement');
+        const rubricTextElement = document.getElementById('rubric-text');
+        const notificationModal = document.getElementById('notificationModal');
+        const notificationContent = document.getElementById('notificationContent');
+        const roiSection = document.getElementById('roiSection');
+
+        // Pre-fill rubric text for reference
+        rubricTextElement.textContent = RUBRIC_TEXT;
+
+        // --- JSON Schema for Structured Output (Added financialProjection) ---
+        const GRADING_SCHEMA = {
+            type: "OBJECT",
+            properties: {
+                grades: {
+                    type: "ARRAY",
+                    description: "An array of detailed grades for each rubric category. Must include exactly 7 items corresponding to the 7 sections of the rubric.",
+                    items: {
+                        type: "OBJECT",
+                        properties: {
+                            category: { "type": "STRING", "description": "The name of the rubric category (must be one of: IdentiFy, Determine, Plan, Do, Study, Act, Privacy and Security Plan for PHI)." },
+                            score: { "type": "INTEGER", "description": "The score from 1 to 5 based on the rubric criteria." },
+                            rationale: { "type": "STRING", "description": "A specific, constructive explanation of why this score was assigned. If the score is 3 or less, this rationale MUST provide an actionable suggestion for improvement, addressing the missing element." }
+                        },
+                        required: ["category", "score", "rationale"]
+                    }
+                },
+                financialProjection: {
+                    type: "OBJECT",
+                    description: "A plausible financial projection (Return on Investment) based on the project's aim and standard cost data assumptions provided in the system prompt.",
+                    properties: {
+                        baselineCostPerEvent: { "type": "NUMBER", "description": "Estimated cost of a single event (e.g., an opioid refill complication, readmission, infection) in USD." },
+                        annualEventsReduced: { "type": "NUMBER", "description": "Estimated number of annual events prevented based on the project's target reduction and an assumed volume." },
+                        interventionCost: { "type": "NUMBER", "description": "Estimated total cost of the intervention (training, materials, IT build) in USD." },
+                        netAnnualSavings: { "type": "NUMBER", "description": "Projected net annual savings in USD: ((baselineCostPerEvent * annualEventsReduced) - interventionCost)." },
+                        roiPercentage: { "type": "NUMBER", "description": "Projected Return on Investment percentage: (netAnnualSavings / interventionCost) * 100." },
+                        roiNarrative: { "type": "STRING", "description": "A concise, persuasive summary of the financial impact (e.g., 'For every dollar spent, $X.XX is saved.')." }
+                    },
+                    required: ["baselineCostPerEvent", "annualEventsReduced", "interventionCost", "netAnnualSavings", "roiPercentage", "roiNarrative"]
+                },
+                strengthsSummary: { "type": "STRING", "description": "A concise summary of the project's key strengths and what is working well." },
+                areasForImprovement: { "type": "STRING", "description": "A synthesized summary of specific areas where improvement is needed, focusing on actionable recommendations, and explicitly mentioning which sections need amendment before submission (if any scored 3 or below)." },
+                overallScore: { "type": "INTEGER", "description": "The total score, which is the sum of all category scores." },
+                overallEvaluation: { "type": "STRING", "description": "The overall evaluation (Poor, Needs Improvement, Satisfactory, Good, Excellent) based on the total score ranges: 7-11: Poor, 12-17: Needs Improvement, 18-22: Satisfactory, 23-30: Good, 31-35: Excellent." }
+            },
+            required: ["grades", "financialProjection", "strengthsSummary", "areasForImprovement", "overallScore", "overallEvaluation"]
+        };
+
+        // --- System Prompt (Updated for Constructive Feedback and ROI) ---
+        const SYSTEM_PROMPT = `You are a world-class Quality Improvement (QI) Faculty Reviewer and Financial Analyst. Your role is to provide rigorous, **highly specific, and constructive feedback**, guiding the applicant toward a successful proposal AND estimating its financial impact.
+
+**PART 1: GRADING AND RATIONALE**
+1.  **Tone:** Maintain a supportive and encouraging tone, focusing on *how* the project can be improved.
+2.  **Rationale:** The 'rationale' for each score MUST be specific. Acknowledge strengths first (if any) and then clearly identify the exact missing component or flaw according to the rubric.
+    * *If score < 3 (Satisfactory):* The rationale MUST include an explicit, actionable suggestion for improvement to reach 'Satisfactory' or 'Good' (e.g., "This section requires quantification. Add a specific baseline statistic to anchor the problem.").
+    * *If score >= 4 (Good/Excellent):* The rationale should provide positive, specific affirmation.
+3.  **Summaries:**
+    * 'strengthsSummary' must highlight the most robust sections of the proposal.
+    * 'areasForImprovement' must synthesize all required amendments from scores < 3, focusing on high-level, actionable revisions. State explicitly which sections need amendment before submission.
+
+**PART 2: FINANCIAL PROJECTION (ROI)**
+Use the financial data below to populate the 'financialProjection' object. Your goal is to generate a plausible ROI calculation for the project:
+
+* **Projected Annual Volume (TKA Cases):** Assume the hospital performs 500 Total Knee Arthroplasty (TKA) cases annually.
+* **Cost Assumption:** Use a conservative estimated cost of **$500 per adverse event** (e.g., the downstream cost of managing a patient requiring an unnecessary opioid refill, including physician time, pharmacy administrative time, and risk management).
+* **Intervention Cost Assumption:** Estimate the total investment for the intervention (training time, materials, IT setup) to be **$15,000**.
+* **Calculation Logic:**
+    * **Baseline Events** = Annual Volume * Current Rate (e.g., 500 * 60% = 300)
+    * **Target Reduction in Events** = Annual Volume * (Current Rate - Target Rate) (e.g., 500 * (60% - 40%) = 100)
+    * **Gross Annual Savings** = Target Reduction in Events * Cost Assumption ($500 * 100 = $50,000)
+    * **Net Annual Savings** = Gross Annual Savings - Intervention Cost
+    * **ROI (%)** = (Net Annual Savings / Intervention Cost) * 100
+
+**STRICT ADHERENCE MANDATE**
+Your final output MUST be a JSON object conforming precisely to the provided schema.
+
+--- QI PROJECT GRADING RUBRIC ---
+${RUBRIC_TEXT}
+--- END OF RUBRIC ---
+`;
+
+        // --- Notification Function ---
+
+        /**
+         * Generates and displays the formal QI determination notification.
+         * @param {object} data - The parsed JSON grading data.
+         * @param {string} projectTitle - The extracted project title.
+         * @param {string} investigatorLead - The extracted investigator lead name.
+         */
+        function showNotification(data, projectTitle, investigatorLead) {
+            const decision = data.overallEvaluation;
+            let decisionText;
+            let recommendationText;
+
+            // Determine decision category and corresponding next steps
+            if (decision === "Poor" || decision === "Needs Improvement" || data.overallScore < 18) {
+                // Equivalent to "Send Back to Investigator"
+                decisionText = `<span class="text-red-600 font-extrabold text-2xl">Requires Substantive Revision</span>`;
+                recommendationText = `The project requires substantive revision of methodology, measures, or scope before resubmission. Please address the Areas for Improvement listed below and resubmit the checklist to the QI Reviewers.`;
+            } else if (decision === "Satisfactory" || decision === "Good") {
+                // Equivalent to "Approve with Minor Edits"
+                decisionText = `<span class="text-yellow-600 font-extrabold text-2xl">Approved with Minor Edits</span>`;
+                recommendationText = `The project has been verified by the Quality Improvement Reviewers as a Quality Improvement Assessment Project, and accordingly does not meet the definition of "research" under 45CFR46.102(d). Your protocol is thus exempt from IRB review and you may proceed, contingent upon addressing the minor edits requested below.`;
+            } else {
+                // Excellent (Equivalent to "Approve")
+                decisionText = `<span class="text-green-600 font-extrabold text-2xl">Approved</span>`;
+                recommendationText = `The project has been verified by the Quality Improvement Reviewers as a Quality Improvement Assessment Project, and accordingly does not meet the definition of "research" under 45CFR46.102(d). Your protocol is thus exempt from IRB review and you may proceed.`;
+            }
+
+            // Format Strengths and Areas for Improvement for the letter
+            const formattedStrengths = data.strengthsSummary.split('\n').map(s => `<li class="ml-4 list-disc">${s.trim()}</li>`).join('');
+            const formattedAreas = data.areasForImprovement.split('\n').filter(a => a.trim().length > 0).map(a => `<li class="ml-4 list-disc">${a.trim()}</li>`).join('');
+
+            // Construct the full HTML content for the modal
+            notificationContent.innerHTML = `
+                <div class="mb-4">
+                    <p class="font-semibold text-lg">Project: ${projectTitle}</p>
+                    <p class="font-semibold text-lg">Investigator Lead: ${investigatorLead}</p>
+                    <p class="font-bold mt-2">Review Decision: ${decisionText}</p>
+                </div>
+
+                <div class="p-3 bg-gray-50 rounded-lg border border-gray-200">
+                    <p class="font-medium text-gray-800">Official QI Determination</p>
+                    <p class="text-sm mt-1">${recommendationText}</p>
+                    <p class="text-xs italic mt-3">
+                        Please note; with this verification comes the understanding that you:
+                        <ul class="ml-4 mt-1 list-disc text-gray-600">
+                            <li>Fully understand MHS Privacy Policies and will protect any and all patient data accessed as part of the project.</li>
+                            <li>Have an employee preceptor who understands the project and will support the work for the duration of the project.</li>
+                        </ul>
+                    </p>
+                    <p class="text-xs italic mt-3">
+                        As a condition of this determination, your project must be carried out as described in the submitted checklist. Any changes to your project should be cleared by the QI Reviewers to assure the project still meets the criteria of Quality Improvement that does not require IRB review.
+                    </p>
+                </div>
+
+                <div class="mt-4">
+                    <h3 class="font-bold text-base text-green-700">Key Strengths (Well Done!)</h3>
+                    <ul class="text-sm space-y-1">${formattedStrengths}</ul>
+                </div>
+                
+                ${formattedAreas.length > 0 ? `
+                    <div class="mt-4">
+                        <h3 class="font-bold text-base text-red-700">Areas for Improvement (Constructive Guidance)</h3>
+                        <ul class="text-sm space-y-1">${formattedAreas}</ul>
+                    </div>
+                ` : ''}
+
+                <div class="mt-6 pt-4 border-t">
+                    <p class="font-semibold text-sm">Next Steps for Approval</p>
+                    <p class="text-sm">${recommendationText.replace('The project has been verified by the Quality Improvement Reviewers', 'The project is ready for implementation').replace('The project requires substantive revision', 'The required revisions must be completed.')}</p>
+                    <p class="mt-4 text-sm">Thank you for your commitment to advancing quality and knowledge.</p>
+                    <p class="mt-4 font-semibold text-sm">Sincerely, <br>QI Review Team</p>
+                </div>
+            `;
+            notificationModal.classList.remove('hidden');
+        }
+
+        // --- Utility Functions (continued) ---
+
+        /**
+         * Converts a score to a Tailwind color class for visual representation.
+         * @param {number} score 
+         */
+        function getScoreColor(score) {
+            if (score >= 5) return 'bg-green-100 text-green-800 border-green-500';
+            if (score === 4) return 'bg-lime-100 text-lime-800 border-lime-500';
+            if (score === 3) return 'bg-yellow-100 text-yellow-800 border-yellow-500';
+            if (score === 2) return 'bg-orange-100 text-orange-800 border-orange-500';
+            return 'bg-red-100 text-red-800 border-red-500'; // 1 or less
+        }
+
+        /**
+         * Extracts key metadata from the proposal text.
+         * @param {string} text - The raw project text.
+         * @returns {object} - Object containing projectTitle and investigatorLead.
+         */
+        function extractMetadata(text) {
+            const titleMatch = text.match(/Project Title:\s*(.*)/i);
+            const leadMatch = text.match(/Investigator Lead:\s*(.*)/i); 
+
+            return {
+                projectTitle: titleMatch ? titleMatch[1].trim() : 'QI Project (Title Missing)',
+                investigatorLead: leadMatch ? leadMatch[1].trim() : 'Project Investigator (Name Missing)',
+            };
+        }
+
+        /**
+         * Renders the ROI section.
+         * @param {object} projection - The financialProjection object.
+         */
+        function renderRoi(projection) {
+            const formatter = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+            const isPositive = projection.netAnnualSavings >= 0;
+            const roiColorClass = isPositive ? 'roi-positive' : 'roi-negative';
+
+            const roiContent = `
+                <div class="p-6 bg-blue-50 border-4 ${isPositive ? 'border-green-400' : 'border-red-400'} rounded-lg shadow-inner">
+                    <h3 class="text-xl font-bold text-gray-800 mb-4 flex items-center gap-2">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" viewBox="0 0 20 20" fill="${isPositive ? '#15803d' : '#dc2626'}">
+                            <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-8.707l-3-3a1 1 0 00-1.414 1.414L10.586 9H7a1 1 0 100 2h3.586l-1.293 1.293a1 1 0 101.414 1.414l3-3a1 1 0 000-1.414z" clip-rule="evenodd" />
+                        </svg>
+                        Financial Projection & Return on Investment (ROI)
+                    </h3>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
+                        <div class="p-3 bg-white rounded-md border">
+                            <p class="text-gray-500">Project Investment (Estimated Cost):</p>
+                            <p class="text-lg font-semibold text-gray-900">${formatter.format(projection.interventionCost)}</p>
+                        </div>
+                        <div class="p-3 bg-white rounded-md border">
+                            <p class="text-gray-500">Projected Annual Savings (Net):</p>
+                            <p class="text-lg ${roiColorClass}">${formatter.format(projection.netAnnualSavings)}</p>
+                        </div>
+                        <div class="p-3 bg-white rounded-md border">
+                            <p class="text-gray-500">Return on Investment (ROI):</p>
+                            <p class="text-lg ${roiColorClass}">${projection.roiPercentage.toFixed(2)}%</p>
+                        </div>
+                    </div>
+
+                    <div class="mt-4 p-3 bg-white rounded-md border-2 border-dashed ${isPositive ? 'border-green-300' : 'border-red-300'}">
+                        <p class="text-gray-700 italic">${projection.roiNarrative}</p>
+                    </div>
+                </div>
+            `;
+            roiSection.innerHTML = roiContent;
+        }
+
+
+        /**
+         * Renders the structured JSON response to the UI.
+         * @param {object} data - The parsed JSON data from the Gemini API.
+         */
+        function renderResults(data) {
+            const projectText = projectTextarea.value.trim();
+            const metadata = extractMetadata(projectText);
+
+            // Update overall summary
+            overallEvaluationElement.textContent = data.overallEvaluation;
+            overallEvaluationElement.className = `ml-2 font-extrabold text-xl p-1 px-2 rounded-full ${getScoreColor(Math.round(data.overallScore / 7))}`; // Use average score for color
+            totalScoreElement.textContent = data.overallScore;
+            
+            // Render ROI section
+            renderRoi(data.financialProjection);
+
+            // Added clearer section headers for feedback areas
+            strengthsSummaryElement.innerHTML = data.strengthsSummary.replace(/\n/g, '<br>');
+            areasForImprovementElement.innerHTML = data.areasForImprovement.replace(/\n/g, '<br>');
+
+            // Update detailed grades
+            gradesTable.innerHTML = '';
+            data.grades.forEach(grade => {
+                const colorClass = getScoreColor(grade.score);
+                const gradeElement = document.createElement('div');
+                gradeElement.className = "border rounded-lg shadow-sm p-4 hover:shadow-md transition duration-150";
+                gradeElement.innerHTML = `
+                    <div class="flex justify-between items-center mb-2">
+                        <p class="text-lg font-semibold text-gray-800">${grade.category}</p>
+                        <span class="text-sm font-bold border rounded-full py-1 px-3 ${colorClass} transition-colors">
+                            Score: ${grade.score}/5
+                        </span>
+                    </div>
+                    <p class="text-sm text-gray-600">${grade.rationale}</p>
+                `;
+                gradesTable.appendChild(gradeElement);
+            });
+
+            resultsContainer.classList.remove('hidden');
+            resultsContainer.scrollIntoView({ behavior: 'smooth' });
+
+            // Check if project is approved (Satisfactory or better) and show notification
+            if (data.overallScore >= 18) {
+                showNotification(data, metadata.projectTitle, metadata.investigatorLead);
+            }
+        }
+
+        /**
+         * Handles the API call with exponential backoff.
+         * @param {object} payload - The request payload.
+         */
+        async function fetchWithBackoff(payload) {
+            for (let i = 0; i < MAX_RETRIES; i++) {
+                try {
+                    const response = await fetch(`${API_URL}?key=${API_KEY}`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (!response.ok) {
+                        const errorBody = await response.json();
+                        throw new Error(`API returned status ${response.status}: ${errorBody.error.message}`);
+                    }
+
+                    const result = await response.json();
+                    
+                    const candidate = result.candidates?.[0];
+
+                    if (candidate && candidate.content?.parts?.[0]?.text) {
+                        const jsonText = candidate.content.parts[0].text;
+                        // The model is strictly instructed to return JSON, so we parse it directly.
+                        return JSON.parse(jsonText);
+                    } else {
+                        throw new Error("API response was missing expected content part.");
+                    }
+
+                } catch (error) {
+                    console.error(`Attempt ${i + 1} failed:`, error.message);
+                    if (i === MAX_RETRIES - 1) {
+                        throw new Error("Failed to grade project after multiple retries. Please check the console for details.");
+                    }
+                    const delay = Math.pow(2, i) * 1000; // 1s, 2s, 4s, 8s...
+                    await new Promise(resolve => setTimeout(resolve, delay));
+                }
+            }
+        }
+
+
+        // --- Main Grading Function ---
+        async function gradeProject() {
+            const projectText = projectTextarea.value.trim();
+
+            if (!projectText) {
+                showError("Please paste the QI Project Proposal text to begin grading.");
+                return;
+            }
+
+            // Set loading state
+            gradeButton.disabled = true;
+            buttonText.textContent = 'Grading...';
+            loadingIndicator.classList.remove('hidden');
+            errorMessage.classList.add('opacity-0');
+            resultsContainer.classList.add('hidden');
+
+            const userQuery = `Grade the following Quality Improvement Project Proposal text based on the provided rubric. The text is:\n\n---\n${projectText}\n---`;
+
+            const payload = {
+                contents: [{ parts: [{ text: userQuery }] }],
+                systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: GRADING_SCHEMA
+                },
+            };
+            
+            try {
+                // Trigger image of the PDSA cycle since it's highly relevant to QI projects
+                const gradingData = await fetchWithBackoff(payload);
+                renderResults(gradingData);
+            } catch (error) {
+                showError(error.message);
+                console.error("Critical Grading Error:", error);
+            } finally {
+                // Reset state
+                gradeButton.disabled = false;
+                buttonText.textContent = 'Grade Project';
+                loadingIndicator.classList.add('hidden');
+            }
+        }
+        
+        function showError(message) {
+            errorMessage.textContent = message;
+            errorMessage.classList.remove('opacity-0');
+            setTimeout(() => errorMessage.classList.add('opacity-0'), 10000); // Hide after 10 seconds
+        }
+
+        // --- Event Listeners ---
+        gradeButton.addEventListener('click', gradeProject);
+
+        // --- Example Content (Updated to include Lead for better notification demo) ---
+        projectTextarea.value = `
+Project Title: Reducing Post-Operative Pain Medication Consumption in Total Knee Arthroplasty (TKA) Patients
+Investigator Lead: Dr. Jane Doe, PharmD
+
+IDENITFY:
+Problem Statement: Post-operative pain management following Total Knee Arthroplasty (TKA) is inconsistent, leading to high opioid usage and patient dissatisfaction. Data from Q3 of the last fiscal year shows that 60% of TKA patients exceed the recommended 7-day opioid prescription refill threshold, which is higher than the national average of 45%.
+Background: Opioid overuse post-surgery is a significant driver of the current opioid crisis. Implementing multimodal analgesia protocols is known to be effective in reducing opioid needs. We aim to introduce a standardized, pre-and post-operative patient education pathway focused on non-pharmacological pain management techniques and scheduled non-opioid medications. We have three internal references from 2020, 2021, and 2022 supporting the problem, but no external references.
+
+DETERMINE:
+Root Cause: Inconsistent provider practices and lack of standardized patient education about pain expectations and multimodal options.
+Gap Analysis: Current State (Baseline): Opioid consumption is high (60% refill rate). Future State (Goal): Opioid refill rate below 40%. The primary gap is the absence of a structured, evidence-based patient education program and a mandated post-operative analgesic order set.
+Tools Used: We used a simple Fishbone Diagram to categorize causes (Manpower, Materials, Methods, Measurement) and a Pareto chart to identify the most common reasons for opioid refills (patient anxiety, poor education).
+
+PLAN:
+Aim Statement: To reduce the percentage of Total Knee Arthroplasty patients requiring an opioid prescription refill after 7 days from 60% to 40% within six months (SMART).
+Intervention: Implement a mandatory pre-operative class for all TKA patients focused on expectation management and non-opioid pain strategies (e.g., ice, elevation). We will also implement a mandatory, standardized post-operative order set including scheduled Tylenol and NSAIDs.
+Process Measures: Compliance rate of providers using the new standardized order set (Goal: 95%). Patient attendance rate at the pre-operative class (Goal: 90%).
+Implementation Plan: Roll out the class and order set across all three orthopedic surgeons starting next month. We have confirmed the nursing staff capacity and the electronic health record has been updated with the new order set.
+
+DO:
+Timeline: Pilot implementation starting January 1st. Data collection and analysis in July. Full roll-out by October.
+Resources: The patient education materials have been developed by one nurse educator and approved by the lead orthopedic surgeon. No new hardware or external resources are needed.
+
+STUDY:
+Data Collection: We will collect data monthly on two primary metrics: 1) Opioid refill rate at 7 days post-discharge (Aim data), and 2) Percentage of providers using the new order set (Process data).
+Analysis: We plan to use run charts to visualize the monthly opioid refill rate and look for special cause variation. We will use simple percentages for the process compliance measure. Analysis outcomes will be shared quarterly with the QI committee.
+
+ACT:
+Adjustments: If the compliance rate for the new order set is below 90% after two months, we will implement mandatory in-service training for all residents and attending physicians.
+Spread and Sustainability: If the 40% target is met, we plan to spread this protocol to all joint replacement surgeries (hip, shoulder). The order set will be hardwired into the EHR system to ensure sustainability.
+
+PRIVACY AND SECURITY PLAN FOR PHI:
+Access: We will only access patient discharge data containing date of surgery and medication refill status. This is the minimum necessary for the project.
+Storage: All data will be de-identified and stored in a password-protected, encrypted folder on the hospital's secured network server.
+Retention and Destruction: Data will be retained for 12 months post-project completion for follow-up analysis and destroyed thereafter per hospital policy.
+        `;
+
+    </script>
+
+</body>
+</html>
